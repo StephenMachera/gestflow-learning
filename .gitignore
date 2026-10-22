@@ -1,0 +1,9 @@
+opencv/opencv-env/
+.venv/
+build/
+dist/
+dist/
+build/
+.venv/
+opencv/opencv-env/
+*.pem
