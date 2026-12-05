@@ -3,36 +3,44 @@ name: Build GestFlow
 on:
   push:
     tags:
-      - 'v*'
+      - "v*"
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
-    name: Build on ${{ matrix.os_name }}
+    name: Build on ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     strategy:
-      fail-fast: false        # one OS failing must not cancel the others
+      fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
-            os_name: linux
+          - os: ubuntu-22.04
+            name: linux
+            archive: GestFlow-linux.tar.gz
           - os: windows-latest
-            os_name: windows
+            name: windows
+            archive: GestFlow-windows.zip
           - os: macos-latest
-            os_name: macos
+            name: macos
+            archive: GestFlow-macos.tar.gz
+          # Intel Mac: uncomment to try later, it may fail on TensorFlow/MediaPipe wheels
+          # - os: macos-13
+          #   name: macos-intel
+          #   archive: GestFlow-macos-intel.tar.gz
 
     defaults:
       run:
-        working-directory: gestflow   # launcher.py and gestflow.spec live here
+        working-directory: gestflow
 
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
+          python-version: "3.12"
 
       - name: Install dependencies
         run: |
@@ -40,28 +48,26 @@ jobs:
           pip install -r requirements.txt
           pip install pyinstaller
 
-      - name: Build with PyInstaller
+      - name: Freeze with PyInstaller
         run: pyinstaller gestflow.spec --clean
 
       - name: Package (Linux/macOS)
         if: runner.os != 'Windows'
-        run: |
-          cd dist
-          zip -r ../GestFlow-${{ matrix.os_name }}.zip GestFlow
+        run: tar -czf ${{ matrix.archive }} -C dist GestFlow
 
       - name: Package (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
-        run: Compress-Archive -Path dist/GestFlow -DestinationPath GestFlow-windows.zip
+        run: Compress-Archive -Path dist/GestFlow -DestinationPath ${{ matrix.archive }}
 
-      - name: Upload build artifact
+      - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: GestFlow-${{ matrix.os_name }}
-          path: gestflow/GestFlow-${{ matrix.os_name }}.zip
+          name: GestFlow-${{ matrix.name }}
+          path: gestflow/${{ matrix.archive }}
 
-      - name: Attach to GitHub Release (tags only)
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: gestflow/GestFlow-${{ matrix.os_name }}.zip
+          files: gestflow/${{ matrix.archive }}
