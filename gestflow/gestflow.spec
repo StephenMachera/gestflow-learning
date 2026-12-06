@@ -27,6 +27,8 @@ datas += [
      'gestflow_03_browser_extension'),
     (os.path.join(GESTFLOW_DIR, 'gestflow_03_vscode_extension'),
      'gestflow_03_vscode_extension'),
+    (os.path.join(GESTFLOW_DIR, 'gestflow_02_content_engine', 'app_mapping.json'),
+     'gestflow_02_content_engine'),
 ]
 
 # ── Hidden imports — modules PyInstaller's static scan is likely to miss ──

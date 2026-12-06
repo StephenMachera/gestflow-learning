@@ -5,13 +5,9 @@ import json
 import os
 import sys
 
-# Add parent folder to path for adapter imports
-sys.path.append(os.path.dirname(os.path.abspath(__file__)))
-
-from adapters.vlc_adapter     import get_vlc_state
-from adapters.browser_adapter import get_browser_state
-from adapters.vscode_adapter import get_vscode_state
-
+from gestflow_02_content_engine.adapters.vlc_adapter     import get_vlc_state
+from gestflow_02_content_engine.adapters.browser_adapter import get_browser_state
+from gestflow_02_content_engine.adapters.vscode_adapter import get_vscode_state
 # ── Adapter registry ──
 # Every adapter signature must be: fn(window_title, app_name=None)
 # Adding a new app = one line here + one entry in app_mapping.json

@@ -6,8 +6,8 @@ import sys
 import os
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from permissions.permission_manager import ensure_permission
-from browser_bridge_server import is_extension_connected, request_active_tab
+from gestflow_02_content_engine.permissions.permission_manager import ensure_permission
+from gestflow_02_content_engine.browser_bridge_server import is_extension_connected, request_active_tab
 
 
 def _parse_title_from_window(window_title):
@@ -69,10 +69,6 @@ def _titles_match(window_title, page_title):
 
 def get_browser_state(window_title, app_name=None):
     import time
-
-    permission_granted = ensure_permission('browser', app_name=app_name)
-    if not permission_granted:
-        return _fallback_from_title(window_title)
 
     if not is_extension_connected():
         return _fallback_from_title(window_title)

@@ -6,7 +6,7 @@ import os
 import re
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from browser_bridge_server import is_vscode_connected, request_vscode_state
+from gestflow_02_content_engine.browser_bridge_server import is_vscode_connected, request_vscode_state
 
 
 def _parse_from_title(window_title):
