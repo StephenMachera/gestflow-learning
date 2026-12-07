@@ -85,7 +85,15 @@ from gestflow_04_transfer_protocal.transfer_server import (
 )
 from gestflow_04_transfer_protocal.transfer_client import (
     send_packet,
-    ping_peer
+    ping_peer,
+    request_offer
+)
+# ── Offer state (sender side of the grab → catch flow) ──
+from gestflow_04_transfer_protocal.offer_manager import (
+    create_offer,
+    cancel_offer,
+    get_active_offer,
+    set_consumed_callback
 )
 
 from gestflow_05_receiver_engine.receiver import handle_received_packet
@@ -135,13 +143,17 @@ def on_grab_gesture(gesture_info):
     ge._grabbed_content = classified
     ge._grabbed_packet  = packet
 
+    # This machine is now the sender: open an offer that expires on its own
+    offer_id = create_offer(packet)
+
     content_type = classified.get('contentType', 'unknown')
     app          = classified.get('app', 'unknown')
 
     print(f"\n✅ Content grabbed!")
     print(f"   App     : {app}")
     print(f"   Type    : {content_type}")
-    print(f"   Now make THROW RIGHT gesture to send")
+    print(f"   Offer   : {offer_id} (open for 30 seconds)")
+    print(f"   Show an open palm to the other machine, or THROW to send")
 
     ge._grab_status = f"✊ {content_type} grabbed — throw it! 👉"
 
@@ -177,6 +189,7 @@ def on_throw_right(gesture_info):
 
     if result.get('status') == 'DELIVERED':
         print(f"✅ Delivered to {target['name']}")
+        cancel_offer()
         ge._grabbed_packet  = None
         ge._grabbed_content = None
         ge._grab_status     = f"✅ Delivered to {target['name']}!"
@@ -197,10 +210,55 @@ def on_cancel_gesture(gesture_info):
     import gestflow_06_integration.gesture_engine as ge
 
     print("\n🤙 CANCEL — clearing grabbed content")
+    cancel_offer()
     ge._grabbed_content = None
     ge._grabbed_packet  = None
     ge._grab_status     = None
     print("✅ Transfer cancelled")
+
+
+def on_release_gesture(gesture_info):
+    """OPEN PALM — catch an offer another machine has open."""
+    import gestflow_06_integration.gesture_engine as ge
+
+    # A machine that is offering ignores its own palm
+    if get_active_offer():
+        print("\n🖐️  Palm ignored — this machine has its own offer open")
+        return
+
+    peers = get_online_peers()
+    if not peers:
+        print("\n🖐️  No other GestFlow machines online")
+        ge._grab_status = "⚠️  No other machines found"
+        return
+
+    print(f"\n🖐️  CATCH — asking {len(peers)} machine(s) for an offer...")
+    me = get_device_info()
+    my_info = {'name': me['name'], 'ip': me['ip']}
+
+    for peer in peers:
+        packet = request_offer(peer, my_info)
+        if not packet:
+            continue
+
+        validation = validate_packet(packet)
+        if not validation['valid']:
+            print(f"❌ Invalid packet: {validation['message']}")
+            continue
+
+        print(f"✅ Caught from {peer.get('name')}")
+        handle_received_packet(packet)
+        return
+
+    print("ℹ️  Nothing to catch right now")
+
+
+def _clear_grab_after_catch():
+    """Runs on the sender when another machine catches its offer."""
+    import gestflow_06_integration.gesture_engine as ge
+    ge._grabbed_content = None
+    ge._grabbed_packet  = None
+    ge._grab_status     = "✅ Caught by another machine"
 
 
 def on_expand_gesture(gesture_info):
@@ -277,6 +335,8 @@ def start_services():
     register_action('THROW_LEFT'     , on_throw_left)
     register_action('GRAB_SMALL'     , on_pinch_gesture)
     register_action('CANCEL_TRANSFER', on_cancel_gesture)
+    register_action('RELEASE_CONTENT', on_release_gesture)
+    set_consumed_callback(_clear_grab_after_catch)
     register_action('EXPAND_CONTENT' , on_expand_gesture)
     register_action('SELECT_MULTIPLE', on_select_multiple)
     print(f"✅ Gesture actions registered")
@@ -339,6 +399,7 @@ def run():
     print("  👉 THROW RIGHT → send to target device")
     print("  👈 THROW LEFT  → send to target device")
     print("  🤏 PINCH       → grab small item")
+    print("  🖐️  OPEN PALM   → catch what another machine grabbed")
     print("  🤙 CANCEL      → cancel transfer")
     print("  Press Q to quit\n")
 

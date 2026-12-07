@@ -32,6 +32,7 @@ logging.getLogger('websockets').setLevel(logging.CRITICAL)
 CONNECT_TIMEOUT = 5     # seconds to wait for connection
 ACK_TIMEOUT     = 10    # seconds to wait for ACK
 MAX_RETRIES     = 3     # max send attempts
+PULL_TIMEOUT     = 30    # seconds to wait for a sender's reply to a catch
 
 
 # ══════════════════════════════════════════
@@ -166,6 +167,75 @@ def send_packet(packet, target_peer):
     packet = update_packet_status(packet, 'FAILED')
     print(f"   ❌ Failed after {max_retries} attempts")
     return packet
+
+
+async def _request_offer_async(target_ip, target_port, request):
+    """
+    Connects to a peer, asks for its open offer,
+    and returns the content packet if it has one.
+    """
+    url = f"ws://{target_ip}:{target_port}"
+
+    try:
+        async with websockets.connect(
+            url,
+            open_timeout = CONNECT_TIMEOUT,
+            max_size     = 500 * 1024 * 1024
+        ) as websocket:
+            await websocket.send(json.dumps(request))
+
+            raw_reply = await asyncio.wait_for(
+                websocket.recv(),
+                timeout=PULL_TIMEOUT
+            )
+            reply = deserialize_packet(raw_reply)
+
+            if reply and reply.get('type') == 'CONTENT_TRANSFER':
+                return {'success': True, 'packet': reply}
+            return {'success': False, 'error': 'No offer open'}
+
+    except asyncio.TimeoutError:
+        return {'success': False, 'error': 'No reply from peer'}
+    except ConnectionRefusedError:
+        return {'success': False, 'error': 'Peer refused connection'}
+    except OSError as e:
+        return {'success': False, 'error': f'Network error: {e}'}
+    except Exception as e:
+        return {'success': False, 'error': str(e)}
+
+
+def request_offer(peer, my_info):
+    """
+    The catch: ask one peer for the offer it has open.
+
+    Arguments:
+      peer    → peer dict from peer_manager
+      my_info → {'name': ..., 'ip': ...} describing this machine
+
+    Returns the content packet, or None if the peer has nothing.
+    """
+    import uuid
+
+    request = {
+        'type'      : 'PULL_REQUEST',
+        'packetId'  : uuid.uuid4().hex[:12],
+        'sourcePeer': my_info,
+    }
+
+    target_ip   = peer.get('ip')
+    target_port = peer.get('port', GESTFLOW_P2P_PORT)
+    if not target_ip:
+        return None
+
+    result = asyncio.run(
+        _request_offer_async(target_ip, target_port, request)
+    )
+
+    if result['success']:
+        return result['packet']
+
+    print(f"   ℹ️  {peer.get('name', target_ip)}: {result.get('error')}")
+    return None
 
 
 def send_to_all_peers(packet, peers):

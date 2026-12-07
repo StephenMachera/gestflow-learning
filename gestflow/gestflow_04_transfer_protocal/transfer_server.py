@@ -29,6 +29,10 @@ from gestflow_04_transfer_protocal.peer_manager import (
     add_peer,
     update_peer_last_seen
 )
+from gestflow_04_transfer_protocal.offer_manager import (
+    get_active_offer,
+    consume_offer
+)
 
 import logging
 logging.getLogger('websockets').setLevel(logging.CRITICAL)
@@ -127,6 +131,9 @@ async def _route_packet(websocket, packet):
     elif packet_type == 'CANCEL':
         await _handle_cancel(websocket, packet)
 
+    elif packet_type == 'PULL_REQUEST':
+        await _handle_pull_request(websocket, packet)
+
     else:
         print(f"⚠️  Unknown packet type: {packet_type}")
 
@@ -189,6 +196,26 @@ async def _handle_peer_announce(websocket, packet):
     if source_peer:
         add_peer(source_peer)
         print(f"   👥 Peer announced: {source_peer.get('name')}")
+
+
+async def _handle_pull_request(websocket, packet):
+    """
+    Another machine made the catch gesture and is asking for our offer.
+    Reply on the SAME connection with the content packet,
+    or with NO_OFFER if we have nothing open.
+    """
+    requester = packet.get('sourcePeer', {}).get('name', 'Unknown')
+
+    offer = get_active_offer()
+    content_packet = consume_offer(offer['id']) if offer else None
+
+    if not content_packet:
+        print(f"   ℹ️  {requester} asked for an offer — none open")
+        await websocket.send(json.dumps({'type': 'NO_OFFER'}))
+        return
+
+    await websocket.send(serialize_packet(content_packet))
+    print(f"   🤲 Offer {offer['id']} caught by {requester}")
 
 
 async def _handle_cancel(websocket, packet):
@@ -269,4 +296,3 @@ if __name__ == "__main__":
             time.sleep(1)
     except KeyboardInterrupt:
         print("\n👋 Server stopped")
-
