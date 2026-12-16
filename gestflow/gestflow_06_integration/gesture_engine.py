@@ -57,13 +57,24 @@ def _notify(title, message):
         if os_name == 'Linux':
             # Linux — use notify-send directly
             import subprocess
+
+            # A frozen (PyInstaller) app points LD_LIBRARY_PATH at its own
+            # bundled libraries. System tools like notify-send must not load
+            # those, so give them the original environment back.
+            env = os.environ.copy()
+            original = env.get('LD_LIBRARY_PATH_ORIG')
+            if original is not None:
+                env['LD_LIBRARY_PATH'] = original
+            else:
+                env.pop('LD_LIBRARY_PATH', None)
+
             subprocess.Popen([
                 'notify-send',
                 f'🤚 GestFlow — {title}',
                 message,
                 '--urgency=normal',
                 '--expire-time=3000'
-            ])
+            ], env=env)
 
         elif os_name == 'Windows':
             # Windows — use win10toast

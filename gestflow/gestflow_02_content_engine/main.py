@@ -337,7 +337,8 @@ def start_services():
     register_action('CANCEL_TRANSFER', on_cancel_gesture)
     register_action('RELEASE_CONTENT', on_release_gesture)
     set_consumed_callback(_clear_grab_after_catch)
-    register_action('EXPAND_CONTENT' , on_expand_gesture)
+    # The classifier often reads an open palm as EXPAND, so both catch
+    register_action('EXPAND_CONTENT' , on_release_gesture)
     register_action('SELECT_MULTIPLE', on_select_multiple)
     print(f"✅ Gesture actions registered")
 
@@ -399,7 +400,7 @@ def run():
     print("  👉 THROW RIGHT → send to target device")
     print("  👈 THROW LEFT  → send to target device")
     print("  🤏 PINCH       → grab small item")
-    print("  🖐️  OPEN PALM   → catch what another machine grabbed")
+    print("  🖐️  OPEN PALM   → catch what another machine grabbed (🖖 also works)")
     print("  🤙 CANCEL      → cancel transfer")
     print("  Press Q to quit\n")
 
