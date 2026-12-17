@@ -156,7 +156,7 @@ def _load_hand_detector():
 
 def _load_gesture_map():
     try:
-        with open(GESTURE_MAP_PATH, 'r') as f:
+        with open(GESTURE_MAP_PATH, 'r', encoding='utf-8') as f:
             gesture_map = json.load(f)
         print(f"✅ Gesture map loaded — {len(gesture_map)} gestures")
         return gesture_map
